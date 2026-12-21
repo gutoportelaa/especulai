@@ -9,6 +9,14 @@ Duplicatas **não são apagadas**: recebem o mesmo `ID_Grupo`, e o split é feit
 Apagar com regra aproximada é irreversível; agrupar não é e basta para evitar o vazamento
 treino→teste (P20). O VivaReal traz a rua sem número, então dois apartamentos iguais no mesmo
 prédio parecem o mesmo anúncio — por isso a regra "provável" é mais estrita e não mescla.
+
+O bloco de comparação é negócio + bairro, sem o tipo: os portais rotulam o mesmo imóvel como
+"Casa" e "Casa de Condomínio", ou "Apartamento" e "Kitnet" (P28, `docs/estudo-tipo-imovel.md`).
+
+Os grupos são sempre recalculados; o split, não. Com `splits/<negocio>.csv` já gravado (e
+versionado), cada anúncio mantém a parte que tinha: o teste atual já foi aberto, e sorteá-lo de
+novo só cabe com coleta nova (`--refazer-split`). Um grupo que a regra nova junta por cima de
+duas partes congeladas vira aviso, não erro.
 """
 
 from __future__ import annotations
@@ -165,14 +173,18 @@ def _nivel_par(x: pd.Series, y: pd.Series) -> str | None:
 
 
 def agrupar_duplicatas(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Atribui `ID_Grupo` por união transitiva dentro de cada bloco. Devolve (df, pares)."""
+    """Atribui `ID_Grupo` por união transitiva dentro de cada bloco (negócio + bairro).
+
+    O tipo fica fora do bloco: o critério de par já exige quartos e banheiros iguais, rua parecida
+    e área e preço próximos. Devolve (df, pares).
+    """
     df = df.reset_index(drop=True).copy()
     df["_rua"] = df["Endereco_Completo"].map(_normaliza_rua)
     df["_num"] = df["Endereco_Completo"].map(_numero_rua)
     uf = _UnionFind(len(df))
     pares: list[dict[str, object]] = []
 
-    blocos = df.groupby(["Tipo_Negocio", "Tipo_Imovel", "Bairro"], sort=False).indices
+    blocos = df.groupby(["Tipo_Negocio", "Bairro"], sort=False).indices
     for indices in blocos.values():
         for pos, i in enumerate(indices):
             for j in indices[pos + 1 :]:
@@ -207,7 +219,7 @@ def dividir_por_grupo(df: pd.DataFrame) -> pd.Series:
     return df["ID_Grupo"].map(destino)
 
 
-def relatorio(df: pd.DataFrame, negocio: str) -> None:
+def relatorio(df: pd.DataFrame, negocio: str, congelado: bool) -> None:
     logger.info(
         "== %s: %d anúncios, %d imóveis (grupos)", negocio, len(df), df["ID_Grupo"].nunique()
     )
@@ -226,13 +238,25 @@ def relatorio(df: pd.DataFrame, negocio: str) -> None:
         sub = df[df["split"] == nome]
         fora = ~sub["Bairro"].isin(treino_bairros)
         logger.info("   %s: %d anúncios em bairro que o treino não viu", nome, int(fora.sum()))
-    # o split precisa ser limpo: nenhum grupo em duas partes
-    assert (df.groupby("ID_Grupo")["split"].nunique() == 1).all(), "grupo cruzou o split"
+    cruzam = int((df.groupby("ID_Grupo")["split"].nunique() > 1).sum())
+    if congelado:
+        if cruzam:
+            logger.warning(
+                "   %d grupos cruzam o split congelado (P28); somem com --refazer-split", cruzam
+            )
+    else:
+        assert cruzam == 0, "grupo cruzou o split"
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    argparse.ArgumentParser(description="Corpus canônico, dedup por grupo e split").parse_args()
+    parser = argparse.ArgumentParser(description="Corpus canônico, dedup por grupo e split")
+    parser.add_argument(
+        "--refazer-split",
+        action="store_true",
+        help="sorteia o split de novo e sobrescreve o gravado (só depois de coleta nova)",
+    )
+    args = parser.parse_args()
 
     df = filtrar_plausiveis(carregar_fontes())
     df, pares = agrupar_duplicatas(df)
@@ -241,18 +265,31 @@ def main() -> None:
     partes = []
     for negocio, sub in df.groupby("Tipo_Negocio"):
         sub = sub.copy()
-        sub["split"] = dividir_por_grupo(sub)
-        relatorio(sub, str(negocio))
-        sub[["ID_Imovel", "ID_Grupo", "split"]].to_csv(SPLITS_DIR / f"{negocio}.csv", index=False)
+        arquivo = SPLITS_DIR / f"{negocio}.csv"
+        congelado = arquivo.exists() and not args.refazer_split
+        if congelado:
+            gravado = pd.read_csv(arquivo).set_index("ID_Imovel")["split"]
+            sub["split"] = sub["ID_Imovel"].map(gravado)
+            novos = int(sub["split"].isna().sum())
+            if novos:
+                parser.error(
+                    f"{negocio}: {novos} anúncios fora do split gravado (coleta nova?). "
+                    "Use --refazer-split."
+                )
+        else:
+            sub["split"] = dividir_por_grupo(sub)
+            sub[["ID_Imovel", "ID_Grupo", "split"]].to_csv(arquivo, index=False)
+        relatorio(sub, str(negocio), congelado)
         partes.append(sub)
     pd.concat(partes).to_csv(CANONICO_FILE, index=False)
 
     if not pares.empty:
-        amostra = pares.groupby("nivel", group_keys=False).apply(
-            lambda g: g.sample(min(len(g), 50), random_state=SEED)
-        )
-        amostra.to_csv(SPLITS_DIR / "amostra_pares.csv", index=False)
         logger.info("pares agrupados por nível: %s", pares["nivel"].value_counts().to_dict())
+        if args.refazer_split:
+            amostra = pares.groupby("nivel", group_keys=False).apply(
+                lambda g: g.sample(min(len(g), 50), random_state=SEED)
+            )
+            amostra.to_csv(SPLITS_DIR / "amostra_pares.csv", index=False)
     logger.info(
         "grupos com mais de 1 anúncio: %d | maior grupo: %d anúncios",
         int((df.groupby("ID_Grupo").size() > 1).sum()),

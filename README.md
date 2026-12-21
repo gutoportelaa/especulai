@@ -152,7 +152,7 @@ make test-worker        # paridade do Worker, validação, limite de consultas, 
 ### Retreinar e reimplantar
 
 ```bash
-uv run python -m ml.pipeline.unificar
+uv run python -m ml.pipeline.unificar         # mantém o split versionado; --refazer-split só com coleta nova
 uv run python -m ml.pipeline.treino_final     # sem --abrir-teste: o teste já foi aberto
 make cifrar-modelo                            # gera deploy/space/modelo.enc
 ```
