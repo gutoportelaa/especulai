@@ -124,6 +124,7 @@ onde já tem mais anúncios mudaria 38 e 6 anúncios de parte, e o teste trocari
    split versionado ficou congelado (redividir agora mexeria em 18 anúncios do teste já aberto,
    na venda, e 4 no aluguel); os 33 e 5 grupos que cruzam partes somem no próximo
    `unificar --refazer-split`, com coleta nova.
-3. Rebaixar a confiança para tipos com poucos anúncios no negócio pedido (kitnet e flat na venda;
-   sobrado e cobertura no aluguel), como já se faz para bairro com pouca amostra.
+3. ~~Rebaixar a confiança para tipos com poucos anúncios no negócio pedido.~~ Feito de forma mais
+   estrita em 21/12/2026: kitnet e flat na venda e sobrado e cobertura no aluguel saem do
+   formulário, e o Worker recusa esses pares. Voltam quando uma coleta der amostra a eles.
 4. Se a cobertura por tipo importar no site, testar intervalo calibrado por tipo.

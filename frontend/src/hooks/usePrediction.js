@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { PREDICTION_DEFAULTS } from "../features/prediction/constants";
 import { listarBairros, predictImovel } from "../features/prediction/model";
-import { normalizePredictionPayload } from "../features/prediction/utils";
+import {
+	aplicarMudanca,
+	normalizePredictionPayload,
+} from "../features/prediction/utils";
 
 const createDefaultForm = () => ({ ...PREDICTION_DEFAULTS });
 
@@ -32,7 +35,7 @@ export function usePrediction() {
 
 	const handleChange = (e) => {
 		const { name, value } = e.target;
-		setFormData((prev) => ({ ...prev, [name]: value }));
+		setFormData((prev) => aplicarMudanca(prev, name, value));
 	};
 
 	const handleSubmit = async (e) => {
