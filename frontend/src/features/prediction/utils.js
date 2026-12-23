@@ -1,3 +1,5 @@
+import { tiposDoNegocio } from "./constants";
+
 const TITLE_CASE_EXCEPTIONS = ["do", "da", "dos", "das", "de"];
 
 const toNumber = (value, parser = Number.parseFloat) => {
@@ -29,4 +31,17 @@ export function normalizePredictionPayload(formData) {
 		tipo: (formData.tipo || "apartamento").toLowerCase(),
 		bairro: titleCase(formData.bairro || ""),
 	};
+}
+
+/** Aplica uma mudança do formulário; ao trocar de negócio, volta o tipo para apartamento se ele
+ * não for oferecido no negócio novo. */
+export function aplicarMudanca(form, name, value) {
+	const novo = { ...form, [name]: value };
+	if (
+		name === "negocio" &&
+		!tiposDoNegocio(value).some((t) => t.value === novo.tipo)
+	) {
+		novo.tipo = "apartamento";
+	}
+	return novo;
 }

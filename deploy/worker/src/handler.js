@@ -1,9 +1,21 @@
 // Rotas da API, sem dependência de Cloudflare: tudo que vem de fora (modelos abertos, limitador,
 // configuração) é injetado, então test/handler.test.js cobre validação, CORS e 429 sem rede.
 
-import { estimar } from "./inferencia";
+import { chaveNormalizada, estimar } from "./inferencia";
 
 const NEGOCIOS = ["venda", "aluguel"];
+
+// Tipos que o site oferece em cada negócio. Os modelos conhecem 7 tipos nos dois, mas kitnet e
+// flat na venda (6 e 14 anúncios) e sobrado e cobertura no aluguel (6 e 8) não têm amostra para
+// um efeito confiável (docs/estudo-tipo-imovel.md). Mesma lista em
+// frontend/src/features/prediction/constants.js.
+export const TIPOS_POR_NEGOCIO = {
+	venda: ["apartamento", "casa", "casa de condomínio", "sobrado", "cobertura"],
+	aluguel: ["apartamento", "casa", "casa de condomínio", "kitnet", "flat"],
+};
+
+const tipoOferecido = (negocio, tipo) =>
+	TIPOS_POR_NEGOCIO[negocio].some((t) => chaveNormalizada(t) === chaveNormalizada(tipo));
 
 const inteiro = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 const texto = (v, max) => typeof v === "string" && v.trim().length > 0 && v.length <= max;
@@ -21,6 +33,7 @@ export function validar(e) {
 		return "Vagas deve estar entre 0 e 20.";
 	}
 	if (!texto(e.tipo, 40)) return "Tipo inválido.";
+	if (!tipoOferecido(e.negocio, e.tipo)) return "Tipo não disponível para este negócio.";
 	if (!texto(e.bairro, 80)) return "Bairro inválido.";
 	return null;
 }

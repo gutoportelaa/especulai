@@ -291,7 +291,9 @@ Modelos: venda e aluguel, alvo em log, sem scaler. Features: área, quartos, ban
 faixa = terço de preço previsto. O alvo é o **preço pedido**.
 
 **API:** `POST /estimar {negocio, area, quartos, banheiros, vagas?, tipo, bairro}` devolve só
-`{preco_estimado, minimo, maximo, nivel, confianca}`, arredondado. `GET /saude` abre os dois
+`{preco_estimado, minimo, maximo, nivel, confianca}`, arredondado. Tipos por negócio
+(`TIPOS_POR_NEGOCIO` no `handler.js`, igual ao `TIPO_OPTIONS` do formulário): kitnet e flat só no
+aluguel, sobrado e cobertura só na venda, por falta de amostra; fora da lista é 400. `GET /saude` abre os dois
 modelos (503 se a chave estiver errada). Limite por IP (20/min, 200/h) e global (3000/h) num
 Durable Object, pelo IP do `CF-Connecting-IP` (o `X-Forwarded-For` é ignorado); falha fechada se
 o limitador cair. Validação estrita, CORS só para o site, nenhuma entrada em log, erros genéricos.

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { normalizePredictionPayload } from "./utils";
+import { tiposDoNegocio } from "./constants";
+import { aplicarMudanca, normalizePredictionPayload } from "./utils";
 
 describe("normalizePredictionPayload", () => {
 	const base = {
@@ -35,5 +36,26 @@ describe("normalizePredictionPayload", () => {
 		expect(
 			normalizePredictionPayload({ ...base, negocio: "aluguel" }).negocio,
 		).toBe("aluguel");
+	});
+});
+
+describe("tipos por negócio", () => {
+	const valores = (negocio) => tiposDoNegocio(negocio).map((t) => t.value);
+
+	test("venda sem kitnet e flat; aluguel sem sobrado e cobertura", () => {
+		expect(valores("venda")).not.toContain("kitnet");
+		expect(valores("venda")).not.toContain("flat");
+		expect(valores("aluguel")).not.toContain("sobrado");
+		expect(valores("aluguel")).not.toContain("cobertura");
+		for (const n of ["venda", "aluguel"])
+			expect(valores(n)).toContain("apartamento");
+	});
+
+	test("trocar de negócio volta para apartamento só se o tipo some", () => {
+		const kitnet = { negocio: "aluguel", tipo: "kitnet" };
+		expect(aplicarMudanca(kitnet, "negocio", "venda").tipo).toBe("apartamento");
+		const casa = { negocio: "aluguel", tipo: "casa" };
+		expect(aplicarMudanca(casa, "negocio", "venda").tipo).toBe("casa");
+		expect(aplicarMudanca(casa, "area", "90")).toEqual({ ...casa, area: "90" });
 	});
 });
