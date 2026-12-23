@@ -291,7 +291,9 @@ Modelos: venda e aluguel, alvo em log, sem scaler. Features: área, quartos, ban
 faixa = terço de preço previsto. O alvo é o **preço pedido**.
 
 **API:** `POST /estimar {negocio, area, quartos, banheiros, vagas?, tipo, bairro}` devolve só
-`{preco_estimado, minimo, maximo, nivel, confianca}`, arredondado. `GET /saude` abre os dois
+`{preco_estimado, minimo, maximo, nivel, confianca}`, arredondado. Tipos por negócio
+(`TIPOS_POR_NEGOCIO` no `handler.js`, igual ao `TIPO_OPTIONS` do formulário): kitnet e flat só no
+aluguel, sobrado e cobertura só na venda, por falta de amostra; fora da lista é 400. `GET /saude` abre os dois
 modelos (503 se a chave estiver errada). Limite por IP (20/min, 200/h) e global (3000/h) num
 Durable Object, pelo IP do `CF-Connecting-IP` (o `X-Forwarded-For` é ignorado); falha fechada se
 o limitador cair. Validação estrita, CORS só para o site, nenhuma entrada em log, erros genéricos.
@@ -471,13 +473,19 @@ make clean          # Remove __pycache__, .pyc, caches
 | P5 | `ModelService.load()` constrói artefatos mock em vez de falhar | Erros silenciosos | `model_service.py` |
 | P6 | Logging não centralizado (cada módulo chama `basicConfig`) | Logs inconsistentes | todos os módulos ML |
 | P7 | Cobertura de testes ainda rasa: só a paridade Python↔JS do modelo web está coberta. API, pipeline e scrapers seguem sem testes | Regressões não detectadas | `tests/` |
-| P23 | **`tipo` (apartamento/casa) não é feature do modelo** — não existe nenhuma coluna `Tipo_Imovel_*` nas 121 features. O formulário coleta o campo e ele só afeta o rótulo de confiança, nunca o preço | Input do usuário ignorado | `prepare_dataset.py` |
+| P28 | **Duplicatas entre tipos no split congelado.** A regra do `agrupar_duplicatas` já compara por negócio + bairro (antes exigia o mesmo `Tipo_Imovel`), mas o split versionado é anterior: 33 grupos na venda e 5 no aluguel cruzam partes (38 e 6 anúncios; 18 e 4 tocam o teste). Some no próximo `unificar --refazer-split`, com coleta nova. Ver `docs/estudo-tipo-imovel.md` | Métricas levemente otimistas | `data/splits/` |
 | P24 | **Nenhuma feature de engenharia chegou ao modelo.** `prepare_dataset.py` cria `Densidade_Comodos`, `Preco_m2` e `Total_Dependencias`, mas nenhuma das três está no `dataset_treino_olx_final.csv` versionado (127 colunas) nem nas 121 do modelo. O CSV foi gerado por uma versão anterior do módulo. `Preco_m2` é vazamento e deve continuar fora; as outras duas se perderam sem querer | Feature engineering inteira inerte | `prepare_dataset.py` |
 | P27 | **A cadeia bruta da OLX não existe mais.** `raw_olx.csv`, `enriched_geo_olx.csv` e `enriched_economic_olx.csv` sumiram; só sobrou `dataset_treino_olx_final.csv`, já preparado e sem `Tipo_Negocio`/`Tipo_Imovel`. O filtro de aluguel adicionado ao `prepare_dataset.py` é **inócuo** para esse CSV e o P23/P24 não têm como ser corrigidos sem recoletar | Dataset principal é um beco sem saída | `data/` |
 | P11 | Distâncias a POIs medem distância a 1 ponto fixo por categoria (provado: erro máx. 0,005 m contra a geodésica). São coordenadas polares, não acesso a serviços; a ablação mostra que toda a geo contínua vale 1,6pp de R² | Feature geoespacial ilusória | `enriquecimento_geoespacial.py` |
 | P18 | Viés por faixa: +28% abaixo de R$250k, −27% acima de R$1,2M (regressão à média) | Inútil nos extremos | `train_model.py` |
 | P19 | Módulo IBGE existe e mede corr(renda_setor, preço/m²)=0,58, mas não está ligado ao modelo principal | Melhor sinal de localização desperdiçado | `enriquecimento_ibge.py` |
 | P12 | Fatores FipeZap por bairro hardcoded | Dado estático | `enriquecimento_economico.py` |
+
+### Resolvidos em 2026-12-21
+
+| # | Problema | Solução |
+|---|---|---|
+| P23 | `tipo` não era feature (dataset antigo da OLX) | Corrigido no corpus novo: one-hot de 7 tipos; tirar o tipo piora a venda em 1,3 pp de MdAPE. Medido em 21/12/2026, `docs/estudo-tipo-imovel.md` |
 
 ### Resolvidos em 2026-11-01
 

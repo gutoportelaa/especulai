@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { criarHandler, validar } from "../src/handler";
+import { criarHandler, TIPOS_POR_NEGOCIO, validar } from "../src/handler";
+import { TIPO_OPTIONS } from "../../../frontend/src/features/prediction/constants";
+import { resolver } from "../src/inferencia";
 import { decidir } from "../src/limite";
 
 const RAIZ = join(import.meta.dir, "..", "..", "..");
@@ -57,6 +59,35 @@ describe("validar", () => {
 		[{ vagas: "1" }],
 	])("rejeita %j", (mudanca) => {
 		expect(validar({ ...BASE, ...mudanca })).not.toBeNull();
+	});
+
+	test.each([
+		["venda", "Kitnet"],
+		["venda", "flat"],
+		["aluguel", "Sobrado"],
+		["aluguel", "cobertura"],
+		["venda", "terreno"],
+	])("recusa tipo fora do negócio: %s / %s", (negocio, tipo) => {
+		expect(validar({ ...BASE, negocio, tipo })).toBe("Tipo não disponível para este negócio.");
+	});
+
+	test("aceita tipo oferecido sem acento nem caixa", () => {
+		expect(validar({ ...BASE, tipo: "CASA DE CONDOMINIO" })).toBeNull();
+		expect(validar({ ...BASE, negocio: "aluguel", tipo: "Kitnet" })).toBeNull();
+	});
+
+	test("a lista do Worker é a mesma do formulário", () => {
+		for (const negocio of Object.keys(TIPOS_POR_NEGOCIO)) {
+			const site = TIPO_OPTIONS.filter((t) => t.negocios.includes(negocio)).map((t) => t.value);
+			expect(site).toEqual(TIPOS_POR_NEGOCIO[negocio]);
+		}
+	});
+
+	comModelos("todo tipo oferecido existe no modelo do negócio", () => {
+		for (const [negocio, tipos] of Object.entries(TIPOS_POR_NEGOCIO)) {
+			const colunas = JSON.parse(readFileSync(pesos(negocio), "utf8")).feature_columns;
+			for (const tipo of tipos) expect(resolver(tipo, colunas, "Tipo_Imovel_")).not.toBeNull();
+		}
 	});
 
 	test("rejeita corpo que não é objeto", () => {

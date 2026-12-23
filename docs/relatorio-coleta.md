@@ -137,7 +137,8 @@ Serve como checagem de plausibilidade, não como prova.
 ## 5. Deduplicação e split
 
 `ml/pipeline/unificar.py` agrupa anúncios do mesmo imóvel (`ID_Grupo`) dentro de blocos de
-negócio, tipo e bairro (grafia unificada). Dois níveis de pareamento:
+negócio, tipo e bairro (grafia unificada). *Desde 21/12/2026 o bloco é só negócio e bairro: os
+portais rotulam o mesmo imóvel com tipos diferentes (P28, `docs/estudo-tipo-imovel.md`).* Dois níveis de pareamento:
 
 - **Certo:** rua parecida (≥ 0,75), número igual quando os dois têm, área ±2%, quartos e
   banheiros iguais, preço ±10%.

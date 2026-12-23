@@ -87,7 +87,7 @@ export const FAQ_CATEGORIAS = [
 			{
 				pergunta: "Quais bairros e tipos de imóvel são cobertos?",
 				resposta:
-					"Os bairros que aparecem no formulário, todos de Teresina. Tipos: apartamento, casa, casa de condomínio, sobrado, cobertura, kitnet e flat. Imóveis comerciais e terrenos não são cobertos.",
+					"Os bairros que aparecem no formulário, todos de Teresina. Na venda: apartamento, casa, casa de condomínio, sobrado e cobertura. No aluguel: apartamento, casa, casa de condomínio, kitnet e flat. Kitnet e flat à venda, e sobrado e cobertura para alugar, têm poucos anúncios na nossa amostra para uma estimativa confiável, então ficam de fora por enquanto. Imóveis comerciais e terrenos não são cobertos.",
 			},
 			{
 				pergunta: "O endereço exato não melhoraria a estimativa?",
